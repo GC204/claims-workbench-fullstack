@@ -1,0 +1,53 @@
+# Java / Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+release.properties
+.classpath
+.project
+.settings/
+.factorypath
+
+# Java IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.nb-gradle/
+
+# Node / Angular
+node_modules/
+dist/
+out-tsc/
+.angular/
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.eslintcache
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs and runtime files
+*.log
+*.tmp
+*.swp
+*~
+
+# Archives
+*.zip
+*.tar
+*.tgz
+
+backend/uploads/
+backend/data/
