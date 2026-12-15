@@ -1,0 +1,1242 @@
+openapi: 3.0.3
+info:
+  title: ProtectYou Claims Workbench API
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+tags:
+  - name: Caseload
+    description: Adjuster workload and caseload queries
+  - name: Claims
+    description: Claim lifecycle, financials, events, and details
+  - name: Documents
+    description: Claim document upload and retrieval
+  - name: Messages
+    description: Asynchronous repairer message delivery
+security:
+  - AdjusterHeader: []
+paths:
+  /adjusters/me/caseload:
+    get:
+      tags: [Caseload]
+      summary: Get the authenticated adjuster's caseload
+      operationId: getCaseload
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ClaimStatus'
+        - name: market
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/ClaimType'
+        - name: currency
+          in: query
+          description: ISO-4217 currency filter
+          schema:
+            type: string
+            pattern: '^[A-Z]{3}$'
+        - name: flag
+          in: query
+          description: Exposure, age, or ownership flag to filter by
+          schema:
+            type: string
+            enum:
+              - EXPOSURE_BREACH
+              - AWAITING_REPAIRER_AGED
+              - REPORTED_AGED
+        - name: sort
+          in: query
+          description: exposure_desc sorts by nominal amount and is only meaningful with the currency filter
+          schema:
+            type: string
+            default: reported_date_desc
+            enum:
+              - reported_date_desc
+              - reported_date_asc
+              - exposure_desc
+              - awaiting_repairer_age_desc
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Caseload page
+          headers:
+            ETag:
+              $ref: '#/components/headers/CaseloadETag'
+            Vary:
+              description: The authenticated adjuster affects the caseload representation
+              schema:
+                type: string
+                example: X-Adjuster-Id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseloadPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '304':
+          description: Caseload has not changed
+          headers:
+            Vary:
+              description: The authenticated adjuster affects the caseload representation
+              schema:
+                type: string
+                example: X-Adjuster-Id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    get:
+      tags: [Claims]
+      summary: Get claim details
+      operationId: getClaim
+      responses:
+        '200':
+          description: Claim details
+          headers:
+            ETag:
+              $ref: '#/components/headers/ClaimETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    post:
+      tags: [Claims]
+      summary: Transition a claim to a new status
+      description: |
+        A REJECTED status requires note. A transition to CLOSED or REJECTED
+        releases the outstanding reserve (sets reserve_amount to paid) atomically
+        with the status change and audit event. Every status write bumps the claim version.
+      operationId: updateClaimStatus
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimStatusChangeRequest'
+      responses:
+        '200':
+          description: Status transition accepted
+          headers:
+            ETag:
+              $ref: '#/components/headers/ClaimETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimStatusChange'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/reserve:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    put:
+      tags: [Claims]
+      summary: Replace a claim reserve
+      description: |
+        Changing reserve updates the claim atomically with an audit event.
+        Every reserve write bumps the claim version.
+      operationId: updateClaimReserve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveUpdateRequest'
+      responses:
+        '200':
+          description: Reserve updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ClaimETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimFinancials'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    get:
+      tags: [Claims]
+      summary: List append-only claim events
+      operationId: getClaimEvents
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Append-only claim event page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimEventPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/documents:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    post:
+      tags: [Documents]
+      summary: Upload a document
+      operationId: uploadDocument
+      description: |
+        Upload limits: maximum file size is 25 MB. Allowed content types are
+        application/pdf, image/jpeg, and image/png.
+      x-upload-constraints:
+        max_size_bytes: 26214400
+        allowed_content_types:
+          - application/pdf
+          - image/jpeg
+          - image/png
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                name:
+                  type: string
+                  maxLength: 255
+      responses:
+        '201':
+          description: Document uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Documents]
+      summary: List claim documents
+      operationId: getClaimDocuments
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Document page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/documents/{documentId}/content:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Documents]
+      summary: Download document binary content
+      operationId: getDocumentContent
+      responses:
+        '200':
+          description: Document binary content
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/payments:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    post:
+      tags: [Claims]
+      summary: Create a pending payment
+      description: |
+        Payment creation is PENDING. The payment amount plus paid and pending
+        amounts must be less than or equal to reserve_amount; otherwise 422.
+        A successful write bumps the claim version.
+      operationId: createPayment
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreateRequest'
+      responses:
+        '201':
+          description: Payment created
+          headers:
+            ETag:
+              $ref: '#/components/headers/ClaimETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Claims]
+      summary: List claim payments
+      operationId: getClaimPayments
+      responses:
+        '200':
+          description: Claim payments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/payments/{paymentId}/status:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Claims]
+      summary: Mark a pending payment as paid or cancelled
+      description: |
+        Only PENDING payments can change status. Paid plus pending plus the new
+        amount must remain within reserve_amount; otherwise 422. Every payment
+        status write bumps the claim version.
+      operationId: updatePaymentStatus
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentStatusChangeRequest'
+      responses:
+        '200':
+          description: Payment status updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ClaimETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '409':
+          $ref: '#/components/responses/PaymentConflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /claims/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ClaimId'
+    post:
+      tags: [Messages]
+      summary: Queue an asynchronous repairer message
+      operationId: createRepairerMessage
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairerMessageCreateRequest'
+      responses:
+        '202':
+          description: Message accepted and queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairerMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Messages]
+      summary: List repairer messages
+      operationId: getRepairerMessages
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Repairer message page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairerMessagePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /messages/{id}/retry:
+    post:
+      tags: [Messages]
+      summary: Retry a failed repairer message
+      operationId: retryRepairerMessage
+      parameters:
+        - $ref: '#/components/parameters/MessageId'
+      responses:
+        '202':
+          description: Message retry accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairerMessage'
+        '409':
+          $ref: '#/components/responses/RetryConflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  securitySchemes:
+    AdjusterHeader:
+      type: apiKey
+      in: header
+      name: X-Adjuster-Id
+      description: Authentication stub for the current adjuster
+  parameters:
+    ClaimId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MessageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Strong ETag for the claim. Carry the quoted integer claim version exactly as returned by ETag, for example "3".
+      schema:
+        type: string
+        pattern: '^"[0-9]+"$'
+        example: '"3"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Optional strong ETag previously returned for the caseload. A matching value returns 304.
+      schema:
+        type: string
+        example: '"caseload-v42"'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Replay behavior: the same key with the same body returns the original
+        response; the same key with a different body returns 422.
+      schema:
+        type: string
+        maxLength: 128
+  headers:
+    ClaimETag:
+      description: Strong ETag containing the quoted integer claim version, for example "3".
+      schema:
+        type: string
+        pattern: '^"[0-9]+"$'
+        example: '"3"'
+    CaseloadETag:
+      description: Opaque strong ETag for the adjuster's caseload representation
+      schema:
+        type: string
+        pattern: '^".+"$'
+        example: '"caseload-v42"'
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Missing or invalid adjuster identity
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: The claim belongs to another adjuster
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Illegal state transition or conflicting action
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetailsConflict'
+    RetryConflict:
+      description: Retry is allowed only for FAILED repairer messages
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    PaymentConflict:
+      description: Payment status can change only while the payment is PENDING
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    PreconditionFailed:
+      description: Claim version conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetailsVersionConflict'
+    UnprocessableEntity:
+      description: Request content is valid JSON but violates a domain rule
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    PayloadTooLarge:
+      description: Upload exceeds the configured size limit
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    UnsupportedMediaType:
+      description: Upload content type is not allowed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ClaimType:
+      type: string
+      enum: [MOTOR, PROPERTY]
+    ClaimStatus:
+      type: string
+      enum:
+        - NEW
+        - UNDER_REVIEW
+        - AWAITING_REPAIRER
+        - APPROVED
+        - SETTLED
+        - REJECTED
+        - CLOSED
+        - REOPENED
+    PaymentStatus:
+      type: string
+      enum: [PENDING, PAID, CANCELLED]
+    MessageStatus:
+      type: string
+      enum: [QUEUED, SENT, FAILED]
+    DecimalAmount:
+      type: string
+      pattern: '^\d+(\.\d{1,4})?$'
+      example: "1250.50"
+      description: Exact decimal serialized as a string; must never be parsed to a float.
+    SignedDecimalAmount:
+      type: string
+      pattern: '^-?\d+(\.\d{1,4})?$'
+      example: "-125.50"
+      description: Exact signed decimal serialized as a string; used only for policy_headroom.
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          $ref: '#/components/schemas/DecimalAmount'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO-4217 currency code
+    Adjuster:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Claimant:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        contact:
+          type: string
+          nullable: true
+    Policy:
+      type: object
+      required: [id, coverage_limit, deductible, currency, effective_from, effective_to]
+      properties:
+        id:
+          type: string
+          format: uuid
+        coverage_limit:
+          $ref: '#/components/schemas/DecimalAmount'
+        deductible:
+          $ref: '#/components/schemas/DecimalAmount'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+    Claim:
+      type: object
+      required:
+        - id
+        - type
+        - market
+        - status
+        - loss_date
+        - reported_date
+        - reserve_amount
+        - currency
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ClaimType'
+        market:
+          type: string
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        loss_date:
+          type: string
+          format: date
+        reported_date:
+          type: string
+          format: date-time
+        assigned_adjuster:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Adjuster'
+          nullable: true
+        reserve_amount:
+          $ref: '#/components/schemas/DecimalAmount'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        version:
+          type: integer
+          minimum: 1
+    ClaimFinancials:
+      allOf:
+        - $ref: '#/components/schemas/Exposure'
+        - type: object
+          required: [reserve_amount, currency, version]
+          properties:
+            reserve_amount:
+              $ref: '#/components/schemas/DecimalAmount'
+            currency:
+              type: string
+              pattern: '^[A-Z]{3}$'
+            version:
+              type: integer
+              minimum: 1
+    Exposure:
+      type: object
+      required:
+        - paid
+        - outstanding_reserve
+        - committed
+        - coverage_limit
+        - policy_headroom
+        - breach
+      properties:
+        paid:
+          $ref: '#/components/schemas/DecimalAmount'
+        outstanding_reserve:
+          $ref: '#/components/schemas/DecimalAmount'
+        committed:
+          $ref: '#/components/schemas/DecimalAmount'
+        coverage_limit:
+          $ref: '#/components/schemas/DecimalAmount'
+        policy_headroom:
+          $ref: '#/components/schemas/SignedDecimalAmount'
+        breach:
+          type: boolean
+    SlaFlags:
+      type: object
+      required: [days_since_reported, awaiting_repairer_age]
+      properties:
+        days_since_reported:
+          type: integer
+          minimum: 0
+        awaiting_repairer_age:
+          type: integer
+          minimum: 0
+        exposure_breach:
+          type: boolean
+    CaseloadItem:
+      type: object
+      required:
+        - id
+        - type
+        - market
+        - status
+        - claimant_name
+        - reported_date
+        - reserve_amount
+        - currency
+        - sla
+        - exposure
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ClaimType'
+        market:
+          type: string
+        claimant_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        reported_date:
+          type: string
+          format: date-time
+        assigned_adjuster:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Adjuster'
+          nullable: true
+        reserve_amount:
+          $ref: '#/components/schemas/DecimalAmount'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        sla:
+          $ref: '#/components/schemas/SlaFlags'
+        exposure:
+          $ref: '#/components/schemas/Exposure'
+        version:
+          type: integer
+          minimum: 1
+    PageMetadata:
+      type: object
+      required: [page, size, total_elements, total_pages]
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        total_elements:
+          type: integer
+          minimum: 0
+        total_pages:
+          type: integer
+          minimum: 0
+    CurrencyTotal:
+      type: object
+      required:
+        - currency
+        - outstanding_reserve
+        - committed
+        - paid
+        - breach_count
+      properties:
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        outstanding_reserve:
+          $ref: '#/components/schemas/DecimalAmount'
+        committed:
+          $ref: '#/components/schemas/DecimalAmount'
+        paid:
+          $ref: '#/components/schemas/DecimalAmount'
+        breach_count:
+          type: integer
+          minimum: 0
+    CaseloadPage:
+      type: object
+      required: [items, per_currency_totals, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseloadItem'
+        per_currency_totals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyTotal'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    ClaimDetail:
+      type: object
+      required:
+        - claim
+        - claimant
+        - policy
+        - financials
+        - allowed_next_statuses
+      properties:
+        claim:
+          $ref: '#/components/schemas/Claim'
+        claimant:
+          $ref: '#/components/schemas/Claimant'
+        policy:
+          $ref: '#/components/schemas/Policy'
+        financials:
+          $ref: '#/components/schemas/ClaimFinancials'
+        allowed_next_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClaimStatus'
+    ClaimStatusChangeRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        note:
+          type: string
+          maxLength: 2000
+          description: Required by the server when status is REJECTED and stored in the audit event payload
+    ClaimStatusChange:
+      type: object
+      required: [id, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ClaimStatus'
+        version:
+          type: integer
+          minimum: 1
+        allowed_next_statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClaimStatus'
+    ReserveUpdateRequest:
+      type: object
+      required: [reserve_amount]
+      properties:
+        reserve_amount:
+          $ref: '#/components/schemas/DecimalAmount'
+          description: Reserve amount; non-negative, enforced server-side
+    PaymentCreateRequest:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          $ref: '#/components/schemas/DecimalAmount'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+      description: Payment amount must be positive and payments are created PENDING; paid plus pending plus new amount must not exceed reserve_amount.
+    PaymentStatusChangeRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [PAID, CANCELLED]
+    Payment:
+      allOf:
+        - $ref: '#/components/schemas/Money'
+        - type: object
+          required: [id, claim_id, status, created_at]
+          properties:
+            id:
+              type: string
+              format: uuid
+            claim_id:
+              type: string
+              format: uuid
+            status:
+              $ref: '#/components/schemas/PaymentStatus'
+            created_at:
+              type: string
+              format: date-time
+            paid_at:
+              type: string
+              format: date-time
+              nullable: true
+    ClaimEvent:
+      type: object
+      required: [id, claim_id, event_type, payload, occurred_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        claim_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        occurred_at:
+          type: string
+          format: date-time
+        actor_adjuster_id:
+          type: string
+          format: uuid
+          nullable: true
+    ClaimEventPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClaimEvent'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    Document:
+      type: object
+      required:
+        - id
+        - claim_id
+        - name
+        - content_type
+        - size_bytes
+        - uploaded_at
+        - uploaded_by_adjuster_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        claim_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        uploaded_at:
+          type: string
+          format: date-time
+        uploaded_by_adjuster_id:
+          type: string
+          format: uuid
+    DocumentPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    RepairerMessageCreateRequest:
+      type: object
+      required: [recipient, body]
+      properties:
+        recipient:
+          type: string
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    RepairerMessage:
+      type: object
+      required: [id, claim_id, recipient, body, status, created_at, attempt_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        claim_id:
+          type: string
+          format: uuid
+        recipient:
+          type: string
+        body:
+          type: string
+        status:
+          $ref: '#/components/schemas/MessageStatus'
+        created_at:
+          type: string
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        attempt_count:
+          type: integer
+          minimum: 0
+    RepairerMessagePage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepairerMessage'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    ProblemDetailsConflict:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [allowed_transitions]
+          properties:
+            allowed_transitions:
+              type: array
+              items:
+                $ref: '#/components/schemas/ClaimStatus'
+    ProblemDetailsVersionConflict:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [current_version]
+          properties:
+            current_version:
+              type: integer
+              minimum: 1
