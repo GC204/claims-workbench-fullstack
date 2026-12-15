@@ -1,6 +1,9 @@
 {
   "name": "protectyou-claims-workbench",
   "version": "0.0.0",
+  "engines": {
+    "node": ">=22.22.3"
+  },
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

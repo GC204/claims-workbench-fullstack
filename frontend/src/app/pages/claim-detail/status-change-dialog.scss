@@ -1,0 +1,16 @@
+.full-width {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.error-message {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-inline-start: 4px solid #8a1c1c;
+  background: #fff4f2;
+  color: #571010;
+}
+
+.error-message p {
+  margin-top: 0;
+}

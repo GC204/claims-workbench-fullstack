@@ -1,0 +1,202 @@
+<section class="page" aria-labelledby="caseload-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">MY WORK</p>
+      <h1 id="caseload-title">Caseload</h1>
+      @if (store.lastUpdated(); as updated) {
+        <p class="last-updated">Last updated {{ updated | date: 'mediumTime' }}</p>
+      }
+    </div>
+    <button mat-flat-button color="primary" type="button" (click)="store.refresh()">
+      Refresh
+    </button>
+  </header>
+
+  @if (store.loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading caseload" />
+  }
+
+  <mat-card class="filter-card">
+    <mat-card-content class="filters">
+      <mat-form-field appearance="outline">
+        <mat-label>Status</mat-label>
+        <mat-select [value]="store.filters().status ?? ''" (selectionChange)="setStatus($event)">
+          <mat-option value="">All statuses</mat-option>
+          @for (status of statuses; track status) {
+            <mat-option [value]="status">{{ statusLabel(status) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Market</mat-label>
+        <input matInput [value]="store.filters().market ?? ''" (input)="setMarket($event)" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Claim type</mat-label>
+        <mat-select [value]="store.filters().type ?? ''" (selectionChange)="setType($event)">
+          <mat-option value="">All types</mat-option>
+          @for (type of types; track type) {
+            <mat-option [value]="type">{{ typeLabel(type) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Currency</mat-label>
+        <input
+          matInput
+          maxlength="3"
+          [value]="store.filters().currency ?? ''"
+          (input)="setCurrency($event)"
+          aria-label="Filter by currency"
+        />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Priority flag</mat-label>
+        <mat-select [value]="store.filters().flag ?? ''" (selectionChange)="setFlag($event)">
+          <mat-option value="">All flags</mat-option>
+          @for (flag of flags; track flag) {
+            <mat-option [value]="flag">{{ flag.replaceAll('_', ' ') }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Sort by</mat-label>
+        <mat-select [value]="store.filters().sort" (selectionChange)="setSort($event)">
+          @for (sort of sorts; track sort) {
+            <mat-option [value]="sort">{{ sort.replaceAll('_', ' ') }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </mat-card-content>
+    @if (store.filters().sort === 'exposure_desc') {
+      <mat-card-content class="sort-note">
+        Exposure sorting is nominal; filter to one currency for a meaningful comparison.
+      </mat-card-content>
+    }
+  </mat-card>
+
+  @if (store.data(); as data) {
+    <section class="totals" aria-label="Per-currency totals">
+      <h2>Portfolio totals by currency</h2>
+      <div class="totals-grid">
+        @for (total of data.per_currency_totals; track total.currency) {
+          <mat-card class="total-card">
+            <mat-card-content>
+              <h3>{{ total.currency }}</h3>
+              <p><span>Outstanding reserve</span><strong>{{ total.outstanding_reserve }}</strong></p>
+              <p><span>Committed</span><strong>{{ total.committed }}</strong></p>
+              <p><span>Paid</span><strong>{{ total.paid }}</strong></p>
+              <p><span>Breaches</span><strong>{{ total.breach_count }}</strong></p>
+            </mat-card-content>
+          </mat-card>
+        } @empty {
+          <p class="muted">No currency totals for these filters.</p>
+        }
+      </div>
+    </section>
+  }
+
+  @if (store.error(); as error) {
+    <mat-card class="state-card error-card" role="alert">
+      <mat-card-content>
+        <h2>Caseload could not be loaded</h2>
+        <p>{{ store.errorMessage() }}</p>
+        <button mat-stroked-button type="button" (click)="store.refresh()">Retry</button>
+      </mat-card-content>
+    </mat-card>
+  } @else if (store.isEmpty()) {
+    <mat-card class="state-card">
+      <mat-card-content>
+        <h2>No claims match these filters</h2>
+        <p>Try changing a filter or refresh the caseload.</p>
+      </mat-card-content>
+    </mat-card>
+  } @else if (store.data() && store.items().length > 0) {
+    <mat-card class="table-card">
+      <div class="table-scroll">
+        <table mat-table [dataSource]="store.items()" aria-label="Claims caseload">
+          <ng-container matColumnDef="claimant">
+            <th mat-header-cell *matHeaderCellDef>Claimant</th>
+            <td mat-cell *matCellDef="let item">{{ item.claimant_name }}</td>
+          </ng-container>
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Type</th>
+            <td mat-cell *matCellDef="let item">{{ item.type }}</td>
+          </ng-container>
+          <ng-container matColumnDef="market">
+            <th mat-header-cell *matHeaderCellDef>Market</th>
+            <td mat-cell *matCellDef="let item">{{ item.market }}</td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let item">{{ statusLabel(item.status) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="daysOpen">
+            <th mat-header-cell *matHeaderCellDef>Days open</th>
+            <td mat-cell *matCellDef="let item">{{ item.sla.days_since_reported }}</td>
+          </ng-container>
+          <ng-container matColumnDef="outstanding">
+            <th mat-header-cell *matHeaderCellDef>Outstanding reserve</th>
+            <td mat-cell *matCellDef="let item">
+              {{ item.exposure.outstanding_reserve }} {{ item.currency }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="breach">
+            <th mat-header-cell *matHeaderCellDef>Policy limit</th>
+            <td mat-cell *matCellDef="let item">
+              @if (item.exposure.breach) {
+                <span class="badge breach"><span aria-hidden="true">!</span> Breach</span>
+              } @else {
+                <span class="badge clear"><span aria-hidden="true">✓</span> Clear</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="agedFlags">
+            <th mat-header-cell *matHeaderCellDef>Aged flags</th>
+            <td mat-cell *matCellDef="let item">
+              <div class="flag-list">
+                @if (isReportedAged(item)) {
+                  <span><span aria-hidden="true">◷</span> Reported aged ({{ item.sla.days_since_reported }}d)</span>
+                }
+                @if (isAwaitingRepairerAged(item)) {
+                  <span><span aria-hidden="true">⚠</span> Awaiting repairer ({{ item.sla.awaiting_repairer_age }}d)</span>
+                }
+                @if (!isReportedAged(item) && !isAwaitingRepairerAged(item)) {
+                  <span class="muted">None</span>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: columns"
+            class="claim-row"
+            tabindex="0"
+            (click)="openClaim(row)"
+            (keydown.enter)="openClaim(row)"
+            (keydown.space)="openClaim(row); $event.preventDefault()"
+            [attr.aria-label]="'Open claim for ' + row.claimant_name"
+          ></tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        [length]="store.data()?.page?.total_elements ?? 0"
+        [pageIndex]="store.data()?.page?.page ?? 0"
+        [pageSize]="store.data()?.page?.size ?? 20"
+        [pageSizeOptions]="[10, 20, 50, 100]"
+        (page)="setPage($event)"
+        aria-label="Caseload pages"
+      />
+    </mat-card>
+  } @else if (store.loading()) {
+    <mat-card class="state-card"><mat-card-content>Loading your claims…</mat-card-content></mat-card>
+  }
+</section>

@@ -1,0 +1,172 @@
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1rem;
+  color: #234f89;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  color: #53627a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+}
+
+.claim-reference {
+  margin: 0.4rem 0 0;
+  color: #59677d;
+  font-size: 0.85rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.detail-grid mat-card {
+  height: 100%;
+}
+
+.summary-card,
+.timeline-card {
+  grid-column: 1 / -1;
+}
+
+.facts,
+.financials {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0.5rem 0 0;
+}
+
+.facts > div,
+.financials > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+dt {
+  color: #59677d;
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+.person-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.financials {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.breach-warning,
+.clear-status {
+  margin: 1.25rem 0 0;
+  font-weight: 700;
+}
+
+.breach-warning {
+  color: #8a1c1c;
+}
+
+.clear-status {
+  color: #245c3e;
+}
+
+.timeline {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.timeline-marker {
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: 0.35rem;
+  border: 2px solid #315f9d;
+  border-radius: 50%;
+}
+
+.event-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.timeline time,
+.event-actor,
+.event-note,
+.muted {
+  color: #59677d;
+  font-size: 0.9rem;
+}
+
+.event-note {
+  margin: 0.4rem 0;
+}
+
+.event-actor {
+  margin: 0.25rem 0 0;
+}
+
+.error-card {
+  margin-top: 1rem;
+  border-inline-start: 4px solid #8a1c1c;
+}
+
+@media (max-width: 720px) {
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-card,
+  .timeline-card {
+    grid-column: auto;
+  }
+
+  .financials {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>Change claim status</h2>
+<mat-dialog-content>
+  <p>Select one of the allowed next statuses. The claim will not change until the server confirms it.</p>
+
+  <mat-form-field appearance="outline" class="full-width">
+    <mat-label>Next status</mat-label>
+    <mat-select
+      [value]="targetStatus() ?? ''"
+      (selectionChange)="setTargetStatus($event)"
+      aria-label="Allowed next status"
+    >
+      @for (status of allowedStatuses; track status) {
+        <mat-option [value]="status">{{ status.replaceAll('_', ' ') }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  @if (targetStatus() === 'REJECTED') {
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Rejection note (required)</mat-label>
+      <textarea matInput rows="3" [value]="note()" (input)="setNote($event)"></textarea>
+    </mat-form-field>
+  } @else {
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Note (optional)</mat-label>
+      <textarea matInput rows="3" [value]="note()" (input)="setNote($event)"></textarea>
+    </mat-form-field>
+  }
+
+  <mat-checkbox [checked]="confirmed()" (change)="setConfirmed($event.checked)">
+    I confirm this status change.
+  </mat-checkbox>
+
+  @if (error()) {
+    <div class="error-message" role="alert">
+      @if (isStaleVersion()) {
+        <p>This claim changed since you opened it</p>
+        <button mat-stroked-button type="button" (click)="reload()">Reload</button>
+      } @else {
+        <p>{{ messageForError() }}</p>
+      }
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [disabled]="submitting()" (click)="dialogRef.close()">
+    Cancel
+  </button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="!canSubmit()"
+    (click)="submit()"
+  >
+    {{ submitting() ? 'Saving…' : 'Confirm status change' }}
+  </button>
+</mat-dialog-actions>

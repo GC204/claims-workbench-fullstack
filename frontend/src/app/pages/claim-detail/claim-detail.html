@@ -1,0 +1,130 @@
+<section class="page" aria-labelledby="claim-title">
+  <header class="page-header">
+    <div>
+      <a routerLink="/caseload" class="back-link">← Back to caseload</a>
+      <p class="eyebrow">CLAIM</p>
+      <h1 id="claim-title">Claim details</h1>
+      @if (detail(); as claimDetail) {
+        <p class="claim-reference">{{ claimDetail.claim.id }}</p>
+      }
+    </div>
+    <div class="header-actions">
+      <button mat-stroked-button type="button" (click)="reload()" [disabled]="loading()">
+        Reload
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="changeStatus()"
+        [disabled]="!detail() || !etag() || detail()?.allowed_next_statuses?.length === 0"
+      >
+        Change status
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading claim" />
+  }
+
+  @if (error()) {
+    <mat-card class="error-card" role="alert">
+      <mat-card-content>
+        @if (isStaleVersion()) {
+          <p>This claim changed since you opened it</p>
+        } @else {
+          <p>{{ errorMessage() }}</p>
+        }
+        <button mat-stroked-button type="button" (click)="reload()">Reload</button>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  @if (detail(); as claimDetail) {
+    <div class="detail-grid">
+      <mat-card class="summary-card">
+        <mat-card-header>
+          <mat-card-title>{{ claimDetail.claim.type }} claim</mat-card-title>
+          <mat-card-subtitle>
+            {{ claimDetail.claim.market }} · {{ claimDetail.claim.status.replaceAll('_', ' ') }}
+          </mat-card-subtitle>
+        </mat-card-header>
+        <mat-card-content>
+          <dl class="facts">
+            <div><dt>Loss date</dt><dd>{{ claimDetail.claim.loss_date | date: 'mediumDate' }}</dd></div>
+            <div><dt>Reported</dt><dd>{{ claimDetail.claim.reported_date | date: 'medium' }}</dd></div>
+            <div><dt>Reserve</dt><dd>{{ claimDetail.claim.reserve_amount }} {{ claimDetail.claim.currency }}</dd></div>
+            <div><dt>Version</dt><dd>{{ claimDetail.claim.version }}</dd></div>
+            <div><dt>ETag</dt><dd><code>{{ etag() ?? 'Not returned' }}</code></dd></div>
+          </dl>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card>
+        <mat-card-header><mat-card-title>Claimant</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <p class="person-name">{{ claimDetail.claimant.name }}</p>
+          @if (claimDetail.claimant.contact) {
+            <p>{{ claimDetail.claimant.contact }}</p>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card>
+        <mat-card-header><mat-card-title>Policy</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <dl class="facts">
+            <div><dt>Coverage limit</dt><dd>{{ claimDetail.policy.coverage_limit }} {{ claimDetail.policy.currency }}</dd></div>
+            <div><dt>Deductible</dt><dd>{{ claimDetail.policy.deductible }} {{ claimDetail.policy.currency }}</dd></div>
+            <div><dt>Effective</dt><dd>{{ claimDetail.policy.effective_from | date: 'mediumDate' }} – {{ claimDetail.policy.effective_to | date: 'mediumDate' }}</dd></div>
+          </dl>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="financial-card">
+        <mat-card-header><mat-card-title>Financial position</mat-card-title></mat-card-header>
+        <mat-card-content>
+          <dl class="financials">
+            <div><dt>Paid</dt><dd>{{ claimDetail.financials.paid }} {{ claimDetail.claim.currency }}</dd></div>
+            <div><dt>Outstanding reserve</dt><dd>{{ claimDetail.financials.outstanding_reserve }} {{ claimDetail.claim.currency }}</dd></div>
+            <div><dt>Committed</dt><dd>{{ claimDetail.financials.committed }} {{ claimDetail.claim.currency }}</dd></div>
+            <div><dt>Policy headroom</dt><dd>{{ claimDetail.financials.policy_headroom }} {{ claimDetail.claim.currency }}</dd></div>
+          </dl>
+          @if (claimDetail.financials.breach) {
+            <p class="breach-warning" role="alert"><span aria-hidden="true">!</span> Policy limit breach</p>
+          } @else {
+            <p class="clear-status"><span aria-hidden="true">✓</span> Within policy limit</p>
+          }
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card class="timeline-card">
+        <mat-card-header><mat-card-title>Claim timeline</mat-card-title></mat-card-header>
+        <mat-card-content>
+          @if (events().length > 0) {
+            <ol class="timeline">
+              @for (event of events(); track event.id) {
+                <li>
+                  <span class="timeline-marker" aria-hidden="true"></span>
+                  <div>
+                    <p class="event-title">{{ event.event_type.replaceAll('_', ' ') }}</p>
+                    <time [attr.datetime]="event.occurred_at">{{ event.occurred_at | date: 'medium' }}</time>
+                    @if (event.payload['note']; as note) {
+                      <p class="event-note">{{ note }}</p>
+                    }
+                    @if (event.actor_adjuster_id) {
+                      <p class="event-actor">Adjuster {{ event.actor_adjuster_id }}</p>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">No events recorded.</p>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+  }
+</section>
