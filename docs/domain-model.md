@@ -184,6 +184,8 @@ Definitions and invariants:
 - `breach` is true exactly when `policy_headroom < 0`.
 - `CANCELLED` payments contribute to no total.
 - Never sum monetary values across currencies. Payment, reserve, and policy currency mismatches must be rejected or excluded from rollups by a domain validation rule.
+- `policy_headroom` equals `coverage_limit - reserve_amount` under these invariants; `max(reserve_amount - paid, 0)` is defensive.
+- `coverage_limit` is a per-claim limit. Aggregate or policy-level limit rollups are out of scope.
 
 For a claim, the financial response uses these fields:
 
@@ -201,7 +203,10 @@ For a claim, the financial response uses these fields:
 
 - `claim.currency` must equal `policy.currency`.
 - `paid + pending <= reserve_amount`. `CANCELLED` payments contribute to neither total.
-- Closing or rejecting a claim releases the outstanding reserve atomically, setting `reserve_amount = paid`, together with the status change and audit event.
+- A reserve update is rejected with 422 when the new reserve is less than `paid + pending`.
+- A transition to `CLOSED` or `REJECTED` is rejected with 422 when the claim has any `PENDING` payment. The error message is "pay or cancel pending payments first".
+- Closing or rejecting a claim releases the outstanding reserve atomically, setting `reserve_amount = paid`, together with the status change and audit event. This release cannot violate `paid + pending <= reserve_amount` because pending payments are prohibited before the transition.
+- A reopened claim starts with zero outstanding reserve until the adjuster sets a new reserve.
 - Reserves are stated net of deductible. The deductible remains informational unless a separate rule is added.
 - Claim intake (first notice of loss/FNOL) is out of scope; claims are seeded for this assessment.
 - `claim.loss_date` must fall within the policy effective period, from `effective_from` through `effective_to`.
