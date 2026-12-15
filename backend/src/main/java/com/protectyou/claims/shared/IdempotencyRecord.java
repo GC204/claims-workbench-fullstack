@@ -34,4 +34,61 @@ public class IdempotencyRecord {
 
     protected IdempotencyRecord() {
     }
+
+    public IdempotencyRecord(
+        UUID id,
+        Adjuster adjuster,
+        String key,
+        String endpoint,
+        String requestHash,
+        int responseStatus,
+        Map<String, Object> responseBody,
+        OffsetDateTime createdAt
+    ) {
+        this.id = id;
+        this.adjuster = adjuster;
+        this.key = key;
+        this.endpoint = endpoint;
+        this.requestHash = requestHash;
+        this.responseStatus = responseStatus;
+        this.responseBody = responseBody;
+        this.createdAt = createdAt;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Adjuster getAdjuster() {
+        return adjuster;
+    }
+
+    public String getKey() {
+        return key;
+    }
+
+    public String getEndpoint() {
+        return endpoint;
+    }
+
+    public String getRequestHash() {
+        return requestHash;
+    }
+
+    public int getResponseStatus() {
+        return responseStatus;
+    }
+
+    public Map<String, Object> getResponseBody() {
+        return responseBody;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void complete(int responseStatus, Map<String, Object> responseBody) {
+        this.responseStatus = responseStatus;
+        this.responseBody = responseBody;
+    }
 }

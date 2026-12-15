@@ -97,4 +97,12 @@ public class Claim {
     public Policy getPolicy() {
         return policy;
     }
+
+    public void setStatus(ClaimStatus status) {
+        this.status = status;
+    }
+
+    public void setReserveAmount(BigDecimal reserveAmount) {
+        this.reserveAmount = reserveAmount;
+    }
 }

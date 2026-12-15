@@ -34,4 +34,44 @@ public class ClaimEvent {
 
     protected ClaimEvent() {
     }
+
+    public ClaimEvent(
+        UUID id,
+        Claim claim,
+        String eventType,
+        Map<String, Object> payload,
+        OffsetDateTime occurredAt,
+        Adjuster actorAdjuster
+    ) {
+        this.id = id;
+        this.claim = claim;
+        this.eventType = eventType;
+        this.payload = payload;
+        this.occurredAt = occurredAt;
+        this.actorAdjuster = actorAdjuster;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Claim getClaim() {
+        return claim;
+    }
+
+    public String getEventType() {
+        return eventType;
+    }
+
+    public Map<String, Object> getPayload() {
+        return payload;
+    }
+
+    public OffsetDateTime getOccurredAt() {
+        return occurredAt;
+    }
+
+    public Adjuster getActorAdjuster() {
+        return actorAdjuster;
+    }
 }

@@ -4,7 +4,7 @@
 Claim and payment writes can overlap, and retries must not duplicate financial or status changes.
 
 ## Decision
-Use `If-Match` with the claim's strong quoted ETag and integer `version`; stale writes return 412. Use `Idempotency-Key` for status, reserve, payment, and message writes. Store only completed responses for replay. Replay with the same key and the same request body returns the original stored response; the same key with a different body returns 422. A concurrent in-flight request with the same key returns 409. Persist replay metadata in `IDEMPOTENCY_RECORD`, unique by `adjuster_id`, `key`, and `endpoint`. Every reserve, payment, or status write bumps `Claim.version`.
+Insert `IDEMPOTENCY_RECORD` with the request hash and response_status 200 at the start of each status write's single `@Transactional` business transaction. Use the unique `(adjuster_id, key, endpoint)` index as the mutex: the first transaction owns the key and the loser waits on the insert, then re-reads once for a committed record and replays it or returns 422 for a different body. If no committed record exists, rethrow as 409. Because the record, claim change, and claim event share the transaction, failures roll back everything and keys remain reusable; only 2xx responses are persisted.
 
 ## Alternatives considered
 Last-write-wins was considered, but it risks overwriting concurrent adjuster changes. Server-side locking was considered, but it holds database sessions longer and complicates retries.

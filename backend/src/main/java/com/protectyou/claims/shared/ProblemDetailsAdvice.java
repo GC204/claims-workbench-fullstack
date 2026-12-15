@@ -5,19 +5,31 @@ import com.protectyou.claims.shared.exception.CurrentAdjusterException;
 import com.protectyou.claims.shared.exception.DomainRuleException;
 import com.protectyou.claims.shared.exception.IllegalTransitionException;
 import com.protectyou.claims.shared.exception.VersionConflictException;
+import com.protectyou.claims.shared.exception.ForbiddenException;
+import com.protectyou.claims.shared.exception.NotFoundException;
+import com.protectyou.claims.shared.exception.BadRequestException;
+import com.protectyou.claims.shared.exception.ConcurrentIdempotencyException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestControllerAdvice
 public class ProblemDetailsAdvice {
+    private final JdbcTemplate jdbcTemplate;
+
+    public ProblemDetailsAdvice(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
     @ExceptionHandler(CurrentAdjusterException.class)
     public ResponseEntity<ProblemDetails> handleCurrentAdjuster(
         CurrentAdjusterException exception,
@@ -51,13 +63,86 @@ public class ProblemDetailsAdvice {
         IllegalTransitionException exception,
         HttpServletRequest request
     ) {
-        return problem(
-            HttpStatus.CONFLICT,
+        ProblemDetails details = new ProblemDetails(
+            "https://protectyou.example/problems/conflict",
             "Illegal claim transition",
+            409,
             exception.getMessage(),
-            request,
+            request.getRequestURI(),
+            null,
+            requestId(request),
+            exception.getAllowedTransitions(),
             null
         );
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .contentType(MediaType.parseMediaType("application/problem+json"))
+            .body(details);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ProblemDetails> handleForbidden(
+        ForbiddenException exception,
+        HttpServletRequest request
+    ) {
+        return problem(HttpStatus.FORBIDDEN, "Forbidden", exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ProblemDetails> handleNotFound(
+        NotFoundException exception,
+        HttpServletRequest request
+    ) {
+        return problem(HttpStatus.NOT_FOUND, "Not found", exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ProblemDetails> handleBadRequest(
+        BadRequestException exception,
+        HttpServletRequest request
+    ) {
+        return problem(HttpStatus.BAD_REQUEST, "Bad request", exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(ConcurrentIdempotencyException.class)
+    public ResponseEntity<ProblemDetails> handleConcurrentIdempotency(
+        ConcurrentIdempotencyException exception,
+        HttpServletRequest request
+    ) {
+        return problem(HttpStatus.CONFLICT, "Concurrent idempotency key", exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ProblemDetails> handleObjectOptimisticLock(
+        ObjectOptimisticLockingFailureException exception,
+        HttpServletRequest request
+    ) {
+        Long currentVersion = null;
+        Object identifier = exception.getIdentifier();
+        if (identifier instanceof java.util.UUID claimId) {
+            try {
+                currentVersion = jdbcTemplate.queryForObject(
+                    "select version from claim where id = ?",
+                    Long.class,
+                    claimId
+                );
+            } catch (RuntimeException ignored) {
+                currentVersion = null;
+            }
+        }
+        ProblemDetails details = new ProblemDetails(
+            "https://protectyou.example/problems/version-conflict",
+            "Precondition failed",
+            412,
+            "Claim version conflict",
+            request.getRequestURI(),
+            null,
+            requestId(request),
+            null,
+            currentVersion
+        );
+        return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+            .contentType(MediaType.parseMediaType("application/problem+json"))
+            .body(details);
     }
 
     @ExceptionHandler(VersionConflictException.class)
@@ -72,7 +157,9 @@ public class ProblemDetailsAdvice {
             "Claim version conflict",
             request.getRequestURI(),
             null,
-            requestId(request)
+            requestId(request),
+            null,
+            exception.getCurrentVersion()
         );
         return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
             .contentType(MediaType.parseMediaType("application/problem+json"))
