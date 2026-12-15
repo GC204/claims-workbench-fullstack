@@ -1,0 +1,29 @@
+<div class="app-shell">
+  <mat-toolbar color="primary" class="toolbar">
+    <a class="brand" routerLink="/caseload" aria-label="ProtectYou Claims Workbench home">
+      <span class="brand-name">ProtectYou</span>
+      <span class="brand-subtitle">Claims Workbench</span>
+    </a>
+
+    <span class="spacer"></span>
+
+    <a mat-button routerLink="/caseload">Caseload</a>
+
+    <mat-form-field class="adjuster-select" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Demo adjuster</mat-label>
+      <mat-select
+        [value]="adjusterSession.selectedAdjusterId()"
+        (selectionChange)="changeAdjuster($event)"
+        aria-label="Select demo adjuster"
+      >
+        @for (adjuster of adjusterSession.demoAdjusters; track adjuster.id) {
+          <mat-option [value]="adjuster.id">{{ adjuster.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </mat-toolbar>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

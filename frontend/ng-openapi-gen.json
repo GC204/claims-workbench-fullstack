@@ -1,0 +1,8 @@
+{
+  "input": "../api/openapi.yaml",
+  "output": "src/app/api",
+  "indexFile": true,
+  "promises": false,
+  "services": true,
+  "endOfLineStyle": "lf"
+}
