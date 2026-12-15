@@ -27,3 +27,9 @@ management:
 
 server:
   port: ${SERVER_PORT:8080}
+
+claims:
+  caseload:
+    sla:
+      reported-aged-days: ${CASELOAD_REPORTED_AGED_DAYS:7}
+      awaiting-repairer-aged-days: ${CASELOAD_AWAITING_REPAIRER_AGED_DAYS:3}

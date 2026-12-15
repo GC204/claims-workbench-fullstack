@@ -10,7 +10,7 @@ The Workbench is organized around an adjuster's four-stage workday. The workload
 
 | Signal | Definition |
 |---|---|
-| `days_since_reported` | Calendar or business days since `reported_date`; used to identify aging reports |
+| `days_since_reported` | Completed 24-hour periods since `reported_date`; used to identify aging reports |
 | `exposure_breach` | True when policy headroom is below zero |
 | `awaiting_repairer_age` | Days spent in `AWAITING_REPAIRER` |
 | Priority | A workload ordering derived from `exposure_breach` and aging signals |
@@ -20,6 +20,8 @@ The Workbench is organized around an adjuster's four-stage workday. The workload
 **API:** `GET /api/v1/adjusters/me/caseload`
 
 The caseload supports `status`, `market`, `type`, `currency`, and `flag` filters; sorting; paging; per-currency totals; and an ETag for cache/freshness checks. The `flag` values are `EXPOSURE_BREACH`, `AWAITING_REPAIRER_AGED`, and `REPORTED_AGED`. Supported sort values include `reported_date_desc`, `reported_date_asc`, `exposure_desc`, and `awaiting_repairer_age_desc`. `exposure_desc` sorts by nominal amount and is only meaningful with a `currency` filter.
+
+The default SLA thresholds are 7 completed 24-hour periods for `REPORTED_AGED` and 3 completed 24-hour periods for `AWAITING_REPAIRER_AGED`. They are configurable with `claims.caseload.sla.reported-aged-days` (`CASELOAD_REPORTED_AGED_DAYS`, default `7`) and `claims.caseload.sla.awaiting-repairer-aged-days` (`CASELOAD_AWAITING_REPAIRER_AGED_DAYS`, default `3`). `awaiting_repairer_age` is measured from the latest claim event whose `to` status is `AWAITING_REPAIRER`; when no such entry event exists, it falls back to `reported_date`. For claims outside `AWAITING_REPAIRER`, the age is zero.
 
 ## 2. Investigate
 

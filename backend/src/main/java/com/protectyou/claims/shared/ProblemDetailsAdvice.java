@@ -100,7 +100,20 @@ public class ProblemDetailsAdvice {
         BadRequestException exception,
         HttpServletRequest request
     ) {
-        return problem(HttpStatus.BAD_REQUEST, "Bad request", exception.getMessage(), request, null);
+        ProblemDetails details = new ProblemDetails(
+            "https://protectyou.example/problems/400",
+            "Bad request",
+            400,
+            exception.getMessage(),
+            request.getRequestURI(),
+            exception.getErrors().isEmpty() ? null : exception.getErrors(),
+            requestId(request),
+            null,
+            null
+        );
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.parseMediaType("application/problem+json"))
+            .body(details);
     }
 
     @ExceptionHandler(ConcurrentIdempotencyException.class)

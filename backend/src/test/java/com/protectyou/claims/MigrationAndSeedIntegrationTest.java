@@ -28,7 +28,7 @@ class MigrationAndSeedIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(jdbcTemplate.queryForObject("select count(*) from policy", Integer.class)).isEqualTo(40);
         assertThat(jdbcTemplate.queryForObject("select count(*) from claim", Integer.class)).isEqualTo(40);
         assertThat(jdbcTemplate.queryForObject("select count(*) from payment", Integer.class)).isEqualTo(64);
-        assertThat(jdbcTemplate.queryForObject("select count(*) from claim_event", Integer.class)).isEqualTo(40);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from claim_event", Integer.class)).isEqualTo(44);
         assertThat(jdbcTemplate.queryForObject("select count(*) from document", Integer.class)).isEqualTo(12);
         assertThat(jdbcTemplate.queryForObject("select count(*) from repairer_message", Integer.class)).isEqualTo(12);
         assertThat(jdbcTemplate.queryForObject("select count(*) from outbox_message", Integer.class)).isEqualTo(12);

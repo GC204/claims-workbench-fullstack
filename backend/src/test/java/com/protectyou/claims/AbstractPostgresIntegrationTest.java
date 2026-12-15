@@ -39,18 +39,23 @@ public abstract class AbstractPostgresIntegrationTest {
             "TRUNCATE TABLE idempotency_record, payment, claim_event, document, repairer_message, "
                 + "outbox_message, claim, claimant, policy, adjuster RESTART IDENTITY CASCADE"
         );
-        try (Scanner scanner = new Scanner(
-            new ClassPathResource("db/migration/V2__seed.sql").getInputStream(),
-            StandardCharsets.UTF_8
-        ).useDelimiter(";")) {
-            while (scanner.hasNext()) {
-                String statement = scanner.next().trim();
-                if (!statement.isEmpty()) {
-                    jdbcTemplate.execute(statement);
+        for (String seedScript : new String[]{
+            "db/migration/V2__seed.sql",
+            "db/migration/V3__awaiting_repairer_entry_events.sql"
+        }) {
+            try (Scanner scanner = new Scanner(
+                new ClassPathResource(seedScript).getInputStream(),
+                StandardCharsets.UTF_8
+            ).useDelimiter(";")) {
+                while (scanner.hasNext()) {
+                    String statement = scanner.next().trim();
+                    if (!statement.isEmpty()) {
+                        jdbcTemplate.execute(statement);
+                    }
                 }
+            } catch (Exception exception) {
+                throw new IllegalStateException("Unable to reload seed SQL: " + seedScript, exception);
             }
-        } catch (Exception exception) {
-            throw new IllegalStateException("Unable to reload seed SQL", exception);
         }
     }
 }

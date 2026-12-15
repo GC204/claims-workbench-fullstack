@@ -107,6 +107,25 @@ class SeedInvariantTest extends AbstractPostgresIntegrationTest {
         );
         assertThat(staleAwaiting).isGreaterThan(0);
 
+        Integer staleAwaitingWithoutRecentEntry = jdbcTemplate.queryForObject(
+            """
+            SELECT count(*)
+            FROM claim c
+            WHERE c.status = 'AWAITING_REPAIRER'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM claim_event e
+                  WHERE e.claim_id = c.id
+                    AND e.payload->>'from' = 'UNDER_REVIEW'
+                    AND e.payload->>'to' = 'AWAITING_REPAIRER'
+                    AND floor(extract(epoch FROM (CURRENT_TIMESTAMP - e.occurred_at)) / 86400)
+                        BETWEEN 4 AND 10
+              )
+            """,
+            Integer.class
+        );
+        assertThat(staleAwaitingWithoutRecentEntry).isZero();
+
         Integer breachClaims = jdbcTemplate.queryForObject(
             """
             SELECT count(*)
