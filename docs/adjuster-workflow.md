@@ -4,23 +4,22 @@ The Workbench is organized around an adjuster's four-stage workday. The workload
 
 ## 1. Triage
 
-**Adjuster goal:** Identify work that is unowned or time-sensitive and decide what requires attention first.
+**Adjuster goal:** Review claims that are time-sensitive or have exposure risk and decide what requires attention first. The caseload is "my claims only"; assignment is out of scope.
 
 **What the adjuster needs to see**
 
 | Signal | Definition |
 |---|---|
 | `days_since_reported` | Calendar or business days since `reported_date`; used to identify aging reports |
-| `flag_unassigned` | True when `assigned_adjuster` is absent |
-| `flag_exposure_breach` | True when policy headroom is below zero |
+| `exposure_breach` | True when policy headroom is below zero |
 | `awaiting_repairer_age` | Days spent in `AWAITING_REPAIRER` |
-| Priority | A workload ordering derived from `flag_exposure_breach`, age, and `flag_unassigned` |
+| Priority | A workload ordering derived from `exposure_breach` and aging signals |
 
 **Screen:** Caseload
 
 **API:** `GET /api/v1/adjusters/me/caseload`
 
-The caseload supports `status`, `market`, `type`, and `flag` filters; sorting; paging; per-currency totals; and an ETag for cache/freshness checks.
+The caseload supports `status`, `market`, `type`, `currency`, and `flag` filters; sorting; paging; per-currency totals; and an ETag for cache/freshness checks. The `flag` values are `EXPOSURE_BREACH`, `AWAITING_REPAIRER_AGED`, and `REPORTED_AGED`. Supported sort values include `reported_date_desc`, `reported_date_asc`, `exposure_desc`, and `awaiting_repairer_age_desc`. `exposure_desc` sorts by nominal amount and is only meaningful with a `currency` filter.
 
 ## 2. Investigate
 
@@ -35,6 +34,7 @@ The caseload supports `status`, `market`, `type`, and `flag` filters; sorting; p
 - Claim documents and append-only event history
 - Current reserve and payments
 - Outstanding reserve, committed amount, policy headroom, and breach status
+- `claimant_name` for quick claimant identification
 - Allowed next statuses
 - A clear stale-data warning when the claim version changes
 
@@ -46,6 +46,8 @@ Supporting calls:
 
 - `GET /api/v1/claims/{id}/events`
 - `GET /api/v1/claims/{id}/documents`
+- `GET /api/v1/claims/{id}/payments`
+- `GET /api/v1/claims/{id}/documents/{documentId}/content`
 
 ## 3. Decide/Act
 
@@ -66,8 +68,12 @@ Supporting calls:
 | Change claim status | `POST /api/v1/claims/{id}/status` |
 | Replace the reserve | `PUT /api/v1/claims/{id}/reserve` |
 | Create a payment | `POST /api/v1/claims/{id}/payments` |
+| List payments | `GET /api/v1/claims/{id}/payments` |
+| Mark a pending payment PAID or CANCELLED | `POST /api/v1/claims/{id}/payments/{paymentId}/status` |
 
 Status and reserve writes require the current ETag or claim `version` and must write the related audit event in the same transaction. Status writes also require an idempotency key. Illegal transitions return `409`; stale versions return `412`.
+
+Payment creation is always `PENDING`. A write is rejected with `422` when paid + pending + the new amount would exceed `reserve_amount`. Payments remain PENDING until a separate status action marks them `PAID` or `CANCELLED`; only PENDING payments can change status.
 
 ## 4. Communicate
 
@@ -77,7 +83,7 @@ Status and reserve writes require the current ETag or claim `version` and must w
 
 - Repairer message history
 - Delivery state: `QUEUED`, `SENT`, or `FAILED`
-- Retry availability for failed or queueable work
+- Retry availability for failed work
 - Document metadata, upload type, size, and storage status
 
 **Screen:** Communications and documents panel
@@ -86,11 +92,12 @@ Status and reserve writes require the current ETag or claim `version` and must w
 |---|---|
 | Upload a document | `POST /api/v1/claims/{id}/documents` |
 | List documents | `GET /api/v1/claims/{id}/documents` |
+| Download document content | `GET /api/v1/claims/{id}/documents/{documentId}/content` |
 | Queue a repairer message | `POST /api/v1/claims/{id}/messages` |
 | List repairer messages | `GET /api/v1/claims/{id}/messages` |
 | Retry a repairer message | `POST /api/v1/messages/{id}/retry` |
 
-Message submission is asynchronous: it returns `202 Accepted` with `QUEUED` status. Document uploads are synchronous and are limited to an explicit allowlist of content types and a maximum file size.
+Message submission is asynchronous: it returns `202 Accepted` with `QUEUED` status. Document uploads are synchronous and are limited to PDF, JPEG, and PNG content types with a 25 MB maximum file size.
 
 ## Workflow-to-Screen-and-API Summary
 
