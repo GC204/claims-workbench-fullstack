@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,7 @@ class ExposureCalculatorTest {
     @Test
     void zeroExposure() {
         Exposure exposure = calculator.calculate(
+            "USD",
             BigDecimal.ZERO,
             BigDecimal.valueOf(1000),
             List.of()
@@ -30,6 +32,7 @@ class ExposureCalculatorTest {
     @Test
     void overpaidReserveAndBreach() {
         Exposure exposure = calculator.calculate(
+            "USD",
             BigDecimal.valueOf(500),
             BigDecimal.valueOf(1000),
             List.of(payment(PaymentStatus.PAID, "600"), payment(PaymentStatus.PENDING, "100"))
@@ -44,6 +47,7 @@ class ExposureCalculatorTest {
     @Test
     void exactLimitAndBreachedLimit() {
         Exposure exact = calculator.calculate(
+            "USD",
             BigDecimal.valueOf(1000),
             BigDecimal.valueOf(1000),
             List.of(payment(PaymentStatus.PAID, "500"))
@@ -52,6 +56,7 @@ class ExposureCalculatorTest {
         assertThat(exact.breach()).isFalse();
 
         Exposure breach = calculator.calculate(
+            "USD",
             BigDecimal.valueOf(1200),
             BigDecimal.valueOf(1000),
             List.of(payment(PaymentStatus.PAID, "200"))
@@ -63,6 +68,7 @@ class ExposureCalculatorTest {
     @Test
     void cancelledPaymentsIgnoredAndPendingSubset() {
         Exposure exposure = calculator.calculate(
+            "USD",
             BigDecimal.valueOf(1000),
             BigDecimal.valueOf(1500),
             List.of(
@@ -78,10 +84,26 @@ class ExposureCalculatorTest {
         assertThat(exposure.breach()).isFalse();
     }
 
+    @Test
+    void rejectsPaymentsInAnotherCurrency() {
+        assertThatThrownBy(() -> calculator.calculate(
+            "USD",
+            BigDecimal.valueOf(1000),
+            BigDecimal.valueOf(1500),
+            List.of(payment(PaymentStatus.PAID, "100", "EUR"))
+        )).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Exposure cannot include payments in another currency");
+    }
+
     private Payment payment(PaymentStatus status, String amount) {
+        return payment(status, amount, "USD");
+    }
+
+    private Payment payment(PaymentStatus status, String amount, String currency) {
         Payment payment = mock(Payment.class);
         when(payment.getStatus()).thenReturn(status);
         when(payment.getAmount()).thenReturn(new BigDecimal(amount));
+        when(payment.getCurrency()).thenReturn(currency);
         return payment;
     }
 }

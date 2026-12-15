@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,17 +24,23 @@ public class ClaimController {
     private final ClaimStatusFacade claimStatusFacade;
     private final ClaimQueryService claimQueryService;
     private final CaseloadService caseloadService;
+    private final ClaimFinancialsFacade claimFinancialsFacade;
+    private final ClaimFinancialsService claimFinancialsService;
 
     public ClaimController(
         CurrentAdjusterResolver currentAdjusterResolver,
         ClaimStatusFacade claimStatusFacade,
         ClaimQueryService claimQueryService,
-        CaseloadService caseloadService
+        CaseloadService caseloadService,
+        ClaimFinancialsFacade claimFinancialsFacade,
+        ClaimFinancialsService claimFinancialsService
     ) {
         this.currentAdjusterResolver = currentAdjusterResolver;
         this.claimStatusFacade = claimStatusFacade;
         this.claimQueryService = claimQueryService;
         this.caseloadService = caseloadService;
+        this.claimFinancialsFacade = claimFinancialsFacade;
+        this.claimFinancialsService = claimFinancialsService;
     }
 
     @GetMapping("/api/v1/adjusters/me/caseload")
@@ -49,7 +56,7 @@ public class ClaimController {
         HttpServletRequest request
     ) {
         Adjuster currentAdjuster = currentAdjusterResolver.resolve(request);
-        String etag = caseloadService.fingerprint(
+        CaseloadService.CaseloadSnapshot snapshot = caseloadService.getCaseloadSnapshot(
             currentAdjuster,
             status,
             market,
@@ -60,27 +67,17 @@ public class ClaimController {
             page,
             size
         );
+        String etag = snapshot.etag();
         if (ifNoneMatchMatches(request, etag)) {
             return ResponseEntity.status(304)
                 .header("ETag", etag)
                 .header("Vary", "X-Adjuster-Id")
                 .build();
         }
-        CaseloadDtos.CaseloadPage caseload = caseloadService.getCaseload(
-            currentAdjuster,
-            status,
-            market,
-            type,
-            currency,
-            flag,
-            sort,
-            page,
-            size
-        );
         return ResponseEntity.ok()
             .header("ETag", etag)
             .header("Vary", "X-Adjuster-Id")
-            .body(caseload);
+            .body(snapshot.page());
     }
 
     private boolean ifNoneMatchMatches(HttpServletRequest request, String etag) {
@@ -158,6 +155,83 @@ public class ClaimController {
         return ResponseEntity.ok()
             .header("ETag", "\"" + response.version() + "\"")
             .body(response);
+    }
+
+    @PutMapping("/api/v1/claims/{id}/reserve")
+    public ResponseEntity<ClaimDtos.ClaimFinancialsDto> updateReserve(
+        @PathVariable UUID id,
+        @RequestHeader(value = "If-Match", required = false) String ifMatch,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+        @RequestBody ClaimDtos.ReserveUpdateRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        Adjuster currentAdjuster = currentAdjusterResolver.resolve(httpRequest);
+        ClaimDtos.ClaimWriteResult<ClaimDtos.ClaimFinancialsDto> result =
+            claimFinancialsFacade.updateReserve(
+                id,
+                ifMatch,
+                idempotencyKey,
+                currentAdjuster,
+                request
+            );
+        return ResponseEntity.status(result.responseStatus())
+            .header("ETag", "\"" + result.claimVersion() + "\"")
+            .body(result.body());
+    }
+
+    @PostMapping("/api/v1/claims/{id}/payments")
+    public ResponseEntity<ClaimDtos.PaymentDto> createPayment(
+        @PathVariable UUID id,
+        @RequestHeader(value = "If-Match", required = false) String ifMatch,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+        @RequestBody ClaimDtos.PaymentCreateRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        Adjuster currentAdjuster = currentAdjusterResolver.resolve(httpRequest);
+        ClaimDtos.ClaimWriteResult<ClaimDtos.PaymentDto> result =
+            claimFinancialsFacade.createPayment(
+                id,
+                ifMatch,
+                idempotencyKey,
+                currentAdjuster,
+                request
+            );
+        return ResponseEntity.status(result.responseStatus())
+            .header("ETag", "\"" + result.claimVersion() + "\"")
+            .body(result.body());
+    }
+
+    @GetMapping("/api/v1/claims/{id}/payments")
+    public ResponseEntity<java.util.List<ClaimDtos.PaymentDto>> getPayments(
+        @PathVariable UUID id,
+        HttpServletRequest httpRequest
+    ) {
+        Adjuster currentAdjuster = currentAdjusterResolver.resolve(httpRequest);
+        return ResponseEntity.ok(claimFinancialsService.getPayments(id, currentAdjuster));
+    }
+
+    @PostMapping("/api/v1/claims/{id}/payments/{paymentId}/status")
+    public ResponseEntity<ClaimDtos.PaymentDto> updatePaymentStatus(
+        @PathVariable UUID id,
+        @PathVariable UUID paymentId,
+        @RequestHeader(value = "If-Match", required = false) String ifMatch,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+        @RequestBody ClaimDtos.PaymentStatusChangeRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        Adjuster currentAdjuster = currentAdjusterResolver.resolve(httpRequest);
+        ClaimDtos.ClaimWriteResult<ClaimDtos.PaymentDto> result =
+            claimFinancialsFacade.updatePaymentStatus(
+                id,
+                paymentId,
+                ifMatch,
+                idempotencyKey,
+                currentAdjuster,
+                request
+            );
+        return ResponseEntity.status(result.responseStatus())
+            .header("ETag", "\"" + result.claimVersion() + "\"")
+            .body(result.body());
     }
 
     @GetMapping("/api/v1/claims/{id}/events")

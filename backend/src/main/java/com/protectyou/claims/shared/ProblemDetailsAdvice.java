@@ -9,6 +9,7 @@ import com.protectyou.claims.shared.exception.ForbiddenException;
 import com.protectyou.claims.shared.exception.NotFoundException;
 import com.protectyou.claims.shared.exception.BadRequestException;
 import com.protectyou.claims.shared.exception.ConcurrentIdempotencyException;
+import com.protectyou.claims.shared.exception.PaymentConflictException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpStatus;
@@ -122,6 +123,14 @@ public class ProblemDetailsAdvice {
         HttpServletRequest request
     ) {
         return problem(HttpStatus.CONFLICT, "Concurrent idempotency key", exception.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(PaymentConflictException.class)
+    public ResponseEntity<ProblemDetails> handlePaymentConflict(
+        PaymentConflictException exception,
+        HttpServletRequest request
+    ) {
+        return problem(HttpStatus.CONFLICT, "Payment conflict", exception.getMessage(), request, null);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)

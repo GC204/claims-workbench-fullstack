@@ -34,6 +34,24 @@ public class Payment {
     protected Payment() {
     }
 
+    public Payment(
+        UUID id,
+        Claim claim,
+        BigDecimal amount,
+        PaymentStatus status,
+        String currency,
+        OffsetDateTime createdAt,
+        OffsetDateTime paidAt
+    ) {
+        this.id = id;
+        this.claim = claim;
+        this.amount = amount;
+        this.status = status;
+        this.currency = currency;
+        this.createdAt = createdAt;
+        this.paidAt = paidAt;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -60,5 +78,10 @@ public class Payment {
 
     public OffsetDateTime getPaidAt() {
         return paidAt;
+    }
+
+    public void changeStatus(PaymentStatus status, OffsetDateTime paidAt) {
+        this.status = status;
+        this.paidAt = paidAt;
     }
 }

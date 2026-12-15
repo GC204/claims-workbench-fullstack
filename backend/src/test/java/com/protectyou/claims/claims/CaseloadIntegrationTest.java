@@ -192,6 +192,12 @@ class CaseloadIntegrationTest extends AbstractPostgresIntegrationTest {
     void etag304AndChangesAfterStatusAndPayment() throws Exception {
         Fixture fixture = createFixture(ADJUSTER_1, "US", "MOTOR", "USD",
             ClaimStatus.UNDER_REVIEW, "1000", "300", "200");
+        jdbcTemplate.update(
+            "insert into payment(id,claim_id,amount,status,currency,created_at,paid_at) "
+                + "values (?, ?, 50, 'CANCELLED', 'USD', '2026-11-10 10:00:00+00', NULL)",
+            UUID.randomUUID(),
+            fixture.claimId
+        );
 
         MvcResult first = mockMvc.perform(get("/api/v1/adjusters/me/caseload")
                 .header("X-Adjuster-Id", ADJUSTER_1))
@@ -337,6 +343,12 @@ class CaseloadIntegrationTest extends AbstractPostgresIntegrationTest {
     void sqlExposureMatchesExposureCalculator() {
         Fixture fixture = createFixture(ADJUSTER_1, "US", "MOTOR", "USD",
             ClaimStatus.UNDER_REVIEW, "1000", "300", "200");
+        jdbcTemplate.update(
+            "insert into payment(id,claim_id,amount,status,currency,created_at,paid_at) "
+                + "values (?, ?, 50, 'CANCELLED', 'USD', '2026-11-10 10:00:00+00', NULL)",
+            UUID.randomUUID(),
+            fixture.claimId
+        );
 
         CaseloadQuery query = new CaseloadQuery(
             null,
@@ -369,6 +381,7 @@ class CaseloadIntegrationTest extends AbstractPostgresIntegrationTest {
             fixture.claimId
         );
         var calculatorExposure = exposureCalculator.calculate(
+            claim.getCurrency(),
             claim.getReserveAmount(),
             coverageLimit,
             payments

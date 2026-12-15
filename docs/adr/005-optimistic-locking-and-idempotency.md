@@ -11,3 +11,5 @@ Last-write-wins was considered, but it risks overwriting concurrent adjuster cha
 
 ## Consequences
 Concurrent changes are detected and duplicate writes become safe. Clients must refresh and resend with an updated ETag, and idempotency records require retention and cleanup.
+
+Caseload fingerprinting scans the filtered set, so ETag generation costs work proportional to that set even when the requested page is small. The fingerprint and page are read within one repeatable-read transaction so they represent the same database snapshot.

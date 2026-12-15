@@ -6,10 +6,24 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Currency;
 
 @Service
 public class ExposureCalculator {
-    public Exposure calculate(BigDecimal reserve, BigDecimal coverageLimit, List<Payment> payments) {
+    public Exposure calculate(
+        String currency,
+        BigDecimal reserve,
+        BigDecimal coverageLimit,
+        List<Payment> payments
+    ) {
+        if (currency == null || currency.isBlank()) {
+            throw new IllegalArgumentException("Exposure currency is required");
+        }
+        Currency.getInstance(currency);
+        if (payments.stream().anyMatch(payment -> !currency.equals(payment.getCurrency()))) {
+            throw new IllegalArgumentException("Exposure cannot include payments in another currency");
+        }
+
         BigDecimal paid = payments.stream()
             .filter(payment -> payment.getStatus() == PaymentStatus.PAID)
             .map(Payment::getAmount)

@@ -6,6 +6,8 @@ import com.protectyou.claims.shared.enums.ClaimStatus;
 import com.protectyou.claims.shared.enums.ClaimType;
 import com.protectyou.claims.shared.exception.BadRequestException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +23,8 @@ public class CaseloadService {
         this.properties = properties;
     }
 
-    public CaseloadDtos.CaseloadPage getCaseload(
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CaseloadSnapshot getCaseloadSnapshot(
         Adjuster adjuster,
         String status,
         String market,
@@ -42,31 +45,12 @@ public class CaseloadService {
             page,
             size
         );
-        return repository.query(adjuster.getId(), query, properties);
+        String etag = repository.fingerprint(adjuster.getId(), query, properties);
+        CaseloadDtos.CaseloadPage pageData = repository.query(adjuster.getId(), query, properties);
+        return new CaseloadSnapshot(etag, pageData);
     }
 
-    public String fingerprint(
-        Adjuster adjuster,
-        String status,
-        String market,
-        String type,
-        String currency,
-        String flag,
-        String sort,
-        Integer page,
-        Integer size
-    ) {
-        CaseloadQuery query = validateAndCreate(
-            status,
-            market,
-            type,
-            currency,
-            flag,
-            sort,
-            page,
-            size
-        );
-        return repository.fingerprint(adjuster.getId(), query, properties);
+    public record CaseloadSnapshot(String etag, CaseloadDtos.CaseloadPage page) {
     }
 
     private CaseloadQuery validateAndCreate(

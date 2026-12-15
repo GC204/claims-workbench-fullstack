@@ -141,6 +141,22 @@ public class ClaimStatusService {
             currentAdjuster
         );
         claimEventRepository.save(event);
+        if (to == ClaimStatus.CLOSED || to == ClaimStatus.REJECTED) {
+            Map<String, Object> reservePayload = new LinkedHashMap<>();
+            reservePayload.put("from", from.name());
+            reservePayload.put("to", to.name());
+            reservePayload.put("actor_adjuster_id", currentAdjuster.getId().toString());
+            reservePayload.put("reserve_released", decimalString(reserveReleased));
+            reservePayload.put("currency", claim.getCurrency());
+            claimEventRepository.save(new ClaimEvent(
+                UUID.randomUUID(),
+                claim,
+                "RESERVE_RELEASED",
+                reservePayload,
+                OffsetDateTime.now(),
+                currentAdjuster
+            ));
+        }
 
         try {
             claimRepository.saveAndFlush(claim);

@@ -438,6 +438,12 @@ class ClaimStatusIntegrationTest extends AbstractPostgresIntegrationTest {
             String.class,
             fixture.claimId()
         );
+        String reserveEventType = jdbcTemplate.queryForObject(
+            "select event_type from claim_event where claim_id=? order by occurred_at desc limit 1",
+            String.class,
+            fixture.claimId()
+        );
+        assertThat(reserveEventType).isEqualTo("RESERVE_RELEASED");
         assertThat(reserveReleased).isEqualTo("600");
         Claim closed = claimRepository.findById(fixture.claimId()).orElseThrow();
         BigDecimal paidBefore = jdbcTemplate.queryForObject(
@@ -463,6 +469,34 @@ class ClaimStatusIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(after.getReserveAmount().subtract(paid).max(BigDecimal.ZERO)).isEqualByComparingTo("0");
         assertThat(paid.add(pending).compareTo(after.getReserveAmount())).isLessThanOrEqualTo(0);
         assertThat(reopened.status()).isEqualTo(ClaimStatus.REOPENED);
+    }
+
+    @Test
+    void rejectingWithNoteReleasesReserveAndAuditsBothChanges() {
+        Fixture fixture = createFixture(ClaimStatus.UNDER_REVIEW, "1000", "400", "0", 1);
+        ClaimDtos.ClaimStatusChange response = statusFacade.changeStatus(
+            fixture.claimId(),
+            "\"1\"",
+            "reject-with-note-" + fixture.claimId(),
+            fixture.adjuster(),
+            new ClaimDtos.ClaimStatusChangeRequest(ClaimStatus.REJECTED, "Not covered")
+        );
+
+        Claim rejected = claimRepository.findById(fixture.claimId()).orElseThrow();
+        assertThat(response.status()).isEqualTo(ClaimStatus.REJECTED);
+        assertThat(rejected.getReserveAmount()).isEqualByComparingTo("400");
+        assertThat(jdbcTemplate.queryForObject(
+            "select payload->>'note' from claim_event where claim_id=? "
+                + "and event_type='CLAIM_STATUS_CHANGED'",
+            String.class,
+            fixture.claimId()
+        )).isEqualTo("Not covered");
+        assertThat(jdbcTemplate.queryForObject(
+            "select payload->>'reserve_released' from claim_event where claim_id=? "
+                + "and event_type='RESERVE_RELEASED'",
+            String.class,
+            fixture.claimId()
+        )).isEqualTo("600");
     }
 
     @Test

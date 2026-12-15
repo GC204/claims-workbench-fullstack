@@ -1,7 +1,5 @@
 package com.protectyou.claims.claims;
 
-import com.protectyou.claims.exposure.Exposure;
-import com.protectyou.claims.exposure.ExposureCalculator;
 import com.protectyou.claims.shared.Adjuster;
 import com.protectyou.claims.shared.exception.ForbiddenException;
 import com.protectyou.claims.shared.exception.NotFoundException;
@@ -16,20 +14,17 @@ import java.util.UUID;
 @Service
 public class ClaimQueryService {
     private final ClaimRepository claimRepository;
-    private final PaymentRepository paymentRepository;
     private final ClaimEventRepository claimEventRepository;
-    private final ExposureCalculator exposureCalculator;
+    private final ClaimFinancialsMapper financialsMapper;
 
     public ClaimQueryService(
         ClaimRepository claimRepository,
-        PaymentRepository paymentRepository,
         ClaimEventRepository claimEventRepository,
-        ExposureCalculator exposureCalculator
+        ClaimFinancialsMapper financialsMapper
     ) {
         this.claimRepository = claimRepository;
-        this.paymentRepository = paymentRepository;
         this.claimEventRepository = claimEventRepository;
-        this.exposureCalculator = exposureCalculator;
+        this.financialsMapper = financialsMapper;
     }
 
     @Transactional(readOnly = true)
@@ -37,12 +32,6 @@ public class ClaimQueryService {
         Claim claim = claimRepository.findById(claimId)
             .orElseThrow(() -> new NotFoundException("Claim not found"));
         requireOwned(claim, currentAdjuster);
-
-        Exposure exposure = exposureCalculator.calculate(
-            claim.getReserveAmount(),
-            claim.getPolicy().getCoverageLimit(),
-            paymentRepository.findByClaimId(claimId)
-        );
 
         ClaimDtos.AdjusterDto assigned = claim.getAssignedAdjuster() == null
             ? null
@@ -80,17 +69,7 @@ public class ClaimQueryService {
             policy.getEffectiveTo().toString()
         );
 
-        ClaimDtos.ClaimFinancialsDto financialsDto = new ClaimDtos.ClaimFinancialsDto(
-            decimal(exposure.paid()),
-            decimal(exposure.outstandingReserve()),
-            decimal(exposure.committed()),
-            decimal(exposure.coverageLimit()),
-            decimal(exposure.policyHeadroom()),
-            exposure.breach(),
-            decimal(claim.getReserveAmount()),
-            claim.getCurrency(),
-            claim.getVersion()
-        );
+        ClaimDtos.ClaimFinancialsDto financialsDto = financialsMapper.map(claim);
 
         ClaimStatusMachine statusMachine = new ClaimStatusMachine();
         return new ClaimDtos.ClaimDetailDto(
