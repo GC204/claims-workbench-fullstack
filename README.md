@@ -205,3 +205,16 @@ npx @redocly/cli lint ../api/openapi.yaml
 - Contract tests, external partner tests, OpenTelemetry/metrics dashboards, and a maintained browser E2E suite are not included.
 - Seed data is varied but could use more intentional date distributions and edge cases.
 - The Angular app assumes same-origin proxy access. CORS and cross-origin ETag exposure are not configured; if frontend and backend move to different origins, configure CORS and expose `ETag` in `Access-Control-Expose-Headers`.
+
+## Notes
+
+- Backend integration tests use Testcontainers, so Docker must be running for `mvnw verify`.
+- The demo mutates seeded claims. To reset to the original seed data: `docker compose down -v` then `docker compose up -d`, and restart the backend.
+- The caseload page refetches when it is re-activated (e.g. after changing a claim) and keeps the current rows visible while refreshing.
+
+## Documentation
+
+- [Adjuster workflow](docs/adjuster-workflow.md)
+- [Domain model and invariants](docs/domain-model.md)
+- [Architecture decision records](docs/adr/)
+- [AI working journal](docs/ai-journal.md)
