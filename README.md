@@ -101,7 +101,7 @@ flowchart LR
     end
 ```
 
-Backend packages under `com.protectyou.claims` include `claims`, `policy`, `documents`, `comms`, `exposure`, and `shared`.
+Backend packages under `com.protectyou.claims` include `claims`, `policy`, `documents`, `comms`, `exposure`, and `shared`. `documents` and `comms` currently contain the persistence model only (entities and repositories); their endpoints and workers are designed but not implemented.
 
 ## API implementation matrix
 
