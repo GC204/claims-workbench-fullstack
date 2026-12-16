@@ -19,3 +19,21 @@
 | 2026-12-16 | Phase 8: Angular scaffold + typed client | Scaffold Angular, generate client from openapi.yaml, interceptor, shell | Scaffolded Angular 22 and generated 68 client files, but my installed Node (20.17) was too old; it validated with a temporary portable Node and deleted it, leaving the project unrunnable locally | Modified | Installed a current Node LTS, re-ran tests and build myself, and I am documenting the Node requirement (engines field, .nvmrc, README) so a clean clone runs |
 | 2026-12-16 | Phase 9-10: caseload and claim detail screens | Build both screens on the generated client, with status change dialog and conflict handling | Built both screens with signal stores, 8 tests and a passing build, and verified them in a live browser run, but on a temporary Node runtime it deleted afterwards; the live run also mutated seeded data | Modified | I re-ran tests and build on my own Node 22, reset the database with docker compose down -v, and manually exercised the 412 stale-edit and REJECTED-note paths that its run had not covered |
 | 2026-12-16 | Phase 12: docs | README, ADR corrections, contract wording fix | Produced an endpoint table and failure matrix and replayed the quick start, but its scenario check hit a stale backend process and never exercised the 412 or REJECTED-note paths | Modified | I reset the environment, ran both scenarios manually, and noticed the caseload showing stale status after a claim edit; README claims are limited to what is implemented |
+
+
+## Reflection
+
+**Where AI helped.** Breadth and boilerplate: a ~1000-line OpenAPI contract, Flyway migrations and seed data, a generated typed client, Spring and Angular scaffolding, and most of the integration tests (51 backend, 9 frontend). Roughly an order of magnitude faster than writing these by hand.
+
+**Where AI was wrong, and what caught it.**
+- It declared the OpenAPI contract valid after a YAML parse and reference check; a real linter found three errors (nullable without a type, a 3.1-style keyword in a 3.0.3 spec).
+- It modeled money as JSON numbers even though it had defined a Money schema it never used. I overrode it: amounts are decimal strings throughout, because floats lose precision in generated clients.
+- Contract design flaws that passed lint: X-Adjuster-Id declared as a parameter on every operation, a server storage path leaked in the Document schema, a payment lifecycle that could never reach PAID except by creating payments as PAID, closed claims still counting as exposure, and a caseload ETag defined as a claim version.
+- It reported "no deviations" while adding a content type outside my allowlist.
+- It validated frontend work on a temporary Node runtime and deleted it, leaving the project unrunnable on my machine until I installed a current LTS and re-ran everything.
+- A live browser check mutated seeded data and missed the stale-edit and rejection paths; I reset the database and exercised them myself.
+- Its first "no N+1" proof used Mockito call counts, and its ETag ignored time-derived SLA ages; both were replaced with real SQL statement counting and a wider fingerprint.
+
+**Pattern.** The AI is strong at producing plausible, internally consistent artifacts and weak at questioning their design or verifying outside its own environment. Most real defects were domain and integration decisions, not syntax. My leverage was writing the rules first (domain model, state machine, exposure definition, standing instructions) and then reviewing each phase against them.
+
+**Pace and quality.** Fast on the vertical slice, but review cost was real: most phases needed a review pass and often a fix-up round. I exceeded the 5-hour budget and cut scope deliberately (document upload, repairer messaging and outbox, reserve and payment UI), documenting each cut instead of shipping unreviewed code.
