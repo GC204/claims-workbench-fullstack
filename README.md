@@ -181,7 +181,7 @@ npm run build
 Real test counts at the last run:
 
 - Maven `verify`: **51 tests, 0 failures, 0 errors, 0 skipped**.
-- Angular/Vitest: **4 test files, 8 tests passed**.
+- Angular/Vitest: **4 test files, 9 tests passed**.
 - OpenAPI: Redocly reports **valid with 0 errors and 0 warnings**.
 
 ## Contract and API generation
