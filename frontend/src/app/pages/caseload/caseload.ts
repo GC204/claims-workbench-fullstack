@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -51,7 +51,7 @@ const CASELOAD_SORTS: readonly CaseloadSort[] = [
   styleUrl: './caseload.scss',
   templateUrl: './caseload.html',
 })
-export class Caseload {
+export class Caseload implements OnInit {
   protected readonly store = inject(CaseloadStore);
   protected readonly statuses = CLAIM_STATUS;
   protected readonly types = CLAIM_TYPE;
@@ -69,6 +69,10 @@ export class Caseload {
   ];
 
   private readonly router = inject(Router);
+
+  ngOnInit(): void {
+    this.store.refresh();
+  }
 
   protected setStatus(event: MatSelectChange): void {
     const status = CLAIM_STATUS.find((value) => value === event.value);

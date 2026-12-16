@@ -455,8 +455,8 @@ paths:
       tags: [Claims]
       summary: Mark a pending payment as paid or cancelled
       description: |
-        Only PENDING payments can change status. Paid plus pending plus the new
-        amount must remain within reserve_amount; otherwise 422. Every payment
+        Only PENDING payments can change status. The resulting paid plus pending
+        totals must remain within reserve_amount; otherwise 422. Every payment
         status write bumps the claim version.
       operationId: updatePaymentStatus
       parameters:
@@ -1037,7 +1037,6 @@ components:
       properties:
         reserve_amount:
           $ref: '#/components/schemas/DecimalAmount'
-          description: Reserve amount; non-negative, enforced server-side
     PaymentCreateRequest:
       type: object
       required: [amount, currency]

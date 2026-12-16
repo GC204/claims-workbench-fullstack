@@ -17,6 +17,7 @@ export class CaseloadStore {
   });
   readonly data = signal<CaseloadPage | null>(null);
   readonly loading = signal(false);
+  readonly refreshing = computed(() => this.loading() && this.data() !== null);
   readonly error = signal<unknown | null>(null);
   readonly lastUpdated = signal<Date | null>(null);
   readonly etag = signal<string | null>(null);

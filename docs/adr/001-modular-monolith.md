@@ -1,13 +1,14 @@
 # 001 - Modular Monolith
 
 ## Context
-The Claims Workbench is a single assessment application with several related domains: claims, policy, documents, communications, and exposure. We need clear boundaries without distributed-system overhead.
+A single claims application has related but distinct domains. Distributed services would add cost without a demonstrated scale need.
 
 ## Decision
-Use one Spring Boot 3 modular monolith with Maven and Java 21. Model boundaries as `com.protectyou.claims.claims`, `policy`, `documents`, `comms`, `exposure`, and `shared`; keep business logic in services/domain packages. A future service may later own one or more modules when scale or team ownership requires it.
+Use Java 21 and Spring Boot 3 as one Maven modular monolith. Use `com.protectyou.claims.{claims,policy,documents,comms,exposure,shared}` and keep business rules in services/domain packages.
 
-## Alternatives considered
-Microservices were considered, but independent deployments, distributed transactions, and operational complexity do not justify the initial scale.
+## Alternatives
+- Microservices: rejected for distributed deployment and transaction complexity.
+- One package with no boundaries: rejected for weak domain separation.
 
 ## Consequences
-Local development is simpler and database transactions remain available. Module coupling can still increase, so package dependencies and service boundaries need discipline. Splitting a module later will require extracting data ownership and inter-service contracts.
+Deployment and local database transactions remain simple. Package boundaries still require discipline; later service extraction would require data ownership and API changes.

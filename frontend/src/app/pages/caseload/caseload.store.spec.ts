@@ -74,6 +74,48 @@ describe('CaseloadStore', () => {
     expect(store.loading()).toBe(false);
     expect(store.errorMessage()).toBe('Caseload service unavailable.');
   });
+
+  it('refetches on page activation while keeping existing data visible', () => {
+    const initial = http.expectOne((candidate) => candidate.url === '/api/v1/adjusters/me/caseload');
+    initial.flush({
+      items: [],
+      per_currency_totals: [],
+      page: {
+        page: 0,
+        size: 20,
+        total_elements: 0,
+        total_pages: 0,
+      },
+    }, {
+      headers: new HttpHeaders({ ETag: '"caseload-before-change"' }),
+    });
+
+    store.refresh();
+    TestBed.tick();
+
+    expect(store.data()).not.toBeNull();
+    expect(store.refreshing()).toBe(true);
+    const refresh = http.expectOne((candidate) =>
+      candidate.url === '/api/v1/adjusters/me/caseload'
+      && candidate.headers.get('If-None-Match') === '"caseload-before-change"',
+    );
+    refresh.flush({
+      items: [],
+      per_currency_totals: [],
+      page: {
+        page: 0,
+        size: 20,
+        total_elements: 0,
+        total_pages: 0,
+      },
+    }, {
+      headers: new HttpHeaders({ ETag: '"caseload-after-change"' }),
+    });
+
+    expect(store.loading()).toBe(false);
+    expect(store.refreshing()).toBe(false);
+    expect(store.etag()).toBe('"caseload-after-change"');
+  });
 });
 
 function emptyPage(): CaseloadPage {

@@ -1,15 +1,14 @@
 # 005 - Optimistic Locking and Idempotency
 
 ## Context
-Claim and payment writes can overlap, and retries must not duplicate financial or status changes.
+Adjuster writes may overlap, and browser retries or duplicate submissions must not repeat claim changes or events.
 
 ## Decision
-Insert `IDEMPOTENCY_RECORD` with the request hash and response_status 200 at the start of each status write's single `@Transactional` business transaction. Use the unique `(adjuster_id, key, endpoint)` index as the mutex: the first transaction owns the key and the loser waits on the insert, then re-reads once for a committed record and replays it or returns 422 for a different body. If no committed record exists, rethrow as 409. Because the record, claim change, and claim event share the transaction, failures roll back everything and keys remain reusable; only 2xx responses are persisted.
+Use JPA `@Version` and return quoted claim versions as ETags. For status and financial writes, insert the idempotency record inside the same transaction as the claim update and event. The unique `(adjuster_id, key, endpoint)` index prevents concurrent reuse; failed transactions roll back the record, while successful 2xx responses are replayable.
 
-## Alternatives considered
-Last-write-wins was considered, but it risks overwriting concurrent adjuster changes. Server-side locking was considered, but it holds database sessions longer and complicates retries.
+## Alternatives
+- Last-write-wins: rejected because concurrent changes can overwrite adjuster work.
+- Separate idempotency transactions: rejected because cleanup and status polling make failures harder to make atomic.
 
 ## Consequences
-Concurrent changes are detected and duplicate writes become safe. Clients must refresh and resend with an updated ETag, and idempotency records require retention and cleanup.
-
-Caseload fingerprinting scans the filtered set, so ETag generation costs work proportional to that set even when the requested page is small. The fingerprint and page are read within one repeatable-read transaction so they represent the same database snapshot.
+Stale edits return 412 and duplicate replay is safe. Caseload ETag generation additionally scans the full filtered set to fingerprint time, payment, event, and version changes; this makes freshness accurate but costs work proportional to the filtered set even for a small page.

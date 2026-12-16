@@ -7,8 +7,8 @@
         <p class="last-updated">Last updated {{ updated | date: 'mediumTime' }}</p>
       }
     </div>
-    <button mat-flat-button color="primary" type="button" (click)="store.refresh()">
-      Refresh
+    <button mat-flat-button color="primary" type="button" [disabled]="store.loading()" (click)="store.refresh()">
+      {{ store.refreshing() ? 'Refreshing...' : 'Refresh' }}
     </button>
   </header>
 
